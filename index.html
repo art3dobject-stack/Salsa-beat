@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Casino · Live Mic</title>
+<style>
+  :root {
+    --bg: #0f1a18;
+    --bg-2: #1a2a26;
+    --accent: #25d9a4;
+    --accent-2: #ffb627;
+    --accent-3: #ff6b35;
+    --text: #eaf4f0;
+    --muted: #7a8a85;
+    --dim: #304038;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+    background: var(--bg);
+    background-image:
+      radial-gradient(ellipse at top, rgba(37, 217, 164, 0.12), transparent 50%),
+      radial-gradient(ellipse at bottom, rgba(255, 107, 53, 0.1), transparent 50%),
+      linear-gradient(180deg, var(--bg) 0%, var(--bg-2) 100%);
+    color: var(--text);
+    user-select: none;
+    -webkit-user-select: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    padding: 12px;
+    gap: 10px;
+    max-width: 520px;
+    margin: 0 auto;
+    width: 100%;
+  }
+
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 4px 2px;
+  }
+  .logo {
+    font-family: 'Georgia', serif;
+    font-style: italic;
+    font-size: 18px;
+    letter-spacing: 0.08em;
+    color: var(--accent);
+  }
+  .logo span { color: var(--accent-3); }
+  .status {
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding: 4px 8px;
+    border: 1px solid var(--dim);
+    border-radius: 20px;
+  }
+  .status.live {
+    color: var(--accent);
+    border-color: var(--accent);
+    animation: live-pulse 2s ease-in-out infinite;
+  }
+  @keyframes live-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(37, 217, 164, 0.4); }
+    50% { box-shadow: 0 0 0 6px rgba(37, 217, 164, 0); }
+  }
+
+  /* MIC LEVEL METER */
+  .meter-card {
+    background: rgba(255, 255, 255, 0.02);
+    border: 1px solid var(--dim);
+    border-radius: 14px;
+    padding: 10px 14px;
+  }
+  .meter-label {
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+    display: flex;
+    justify-content: space-between;
+  }
+  .meter {
+    height: 8px;
+    background: rgba(0, 0, 0, 0.4);
+    border-radius: 4px;
+    overflow: hidden;
+    position: relative;
+  }
+  .meter-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--accent), var(--accent-2), var(--accent-3));
+    width: 0%;
+    transition: width 0.05s linear;
+    border-radius: 4px;
+  }
+
+  /* BPM CARD */
+  .bpm-card {
+    background: linear-gradient(135deg, rgba(37, 217, 164, 0.1), rgba(255, 107, 53, 0.06));
+    border: 1px solid rgba(37, 217, 164, 0.25);
+    border-radius: 18px;
+    padding: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .bpm-main {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+  }
+  .bpm-value {
+    font-family: 'Georgia', serif;
+    font-size: 52px;
+    font-weight: 700;
+    line-height: 1;
+    color: var(--accent-2);
+    letter-spacing: -0.02em;
+    min-width: 110px;
+    transition: color 0.3s;
+  }
+  .bpm-value.locked { color: var(--accent); }
+  .bpm-label {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+  }
+  .bpm-confidence {
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 4px;
+    letter-spacing: 0.1em;
+  }
+  .bpm-adjust {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .bpm-adjust button {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--dim);
+    color: var(--text);
+    padding: 8px 10px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 600;
+    min-width: 48px;
+    cursor: pointer;
+    transition: all 0.1s;
+  }
+  .bpm-adjust button:active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+    transform: scale(0.95);
+  }
+
+  /* COUNTER */
+  .counter {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 14px;
+    min-height: 0;
+  }
+
+  .prep {
+    text-align: center;
+    font-family: 'Georgia', serif;
+    font-style: italic;
+    font-size: 22px;
+    height: 32px;
+    color: var(--muted);
+    transition: all 0.15s;
+    letter-spacing: 0.05em;
+  }
+  .prep.active {
+    color: var(--accent-2);
+    font-size: 28px;
+    text-shadow: 0 0 20px rgba(255, 182, 39, 0.6);
+  }
+
+  .beats {
+    display: grid;
+    grid-template-columns: repeat(8, 1fr);
+    gap: 5px;
+  }
+
+  .beat {
+    aspect-ratio: 1 / 1.15;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Georgia', serif;
+    font-size: 26px;
+    font-weight: 700;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1.5px solid var(--dim);
+    color: var(--text);
+    transition: background 0.08s, border-color 0.08s, color 0.08s;
+    position: relative;
+  }
+
+  .beat.off {
+    color: var(--dim);
+    background: rgba(0, 0, 0, 0.3);
+    border-style: dashed;
+    opacity: 0.5;
+  }
+
+  .beat.active {
+    background: var(--accent);
+    border-color: var(--accent-2);
+    color: var(--bg);
+    transform: scale(1.08);
+    box-shadow: 0 0 24px rgba(37, 217, 164, 0.6);
+    animation: pulse 0.15s ease-out;
+  }
+  @keyframes pulse {
+    0%   { transform: scale(1); }
+    50%  { transform: scale(1.15); }
+    100% { transform: scale(1.08); }
+  }
+
+  .beat.active.one {
+    background: var(--accent-3);
+    border-color: var(--accent-2);
+    color: #fff;
+    box-shadow: 0 0 32px rgba(255, 182, 39, 0.8);
+  }
+
+  .beat.active.off {
+    opacity: 0.9;
+    background: rgba(193, 41, 46, 0.3);
+  }
+
+  /* TRANSPORT */
+  .mic-btn {
+    background: linear-gradient(135deg, var(--accent), #1ba37a);
+    border: none;
+    color: var(--bg);
+    padding: 18px;
+    border-radius: 14px;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: transform 0.1s;
+    box-shadow: 0 4px 20px rgba(37, 217, 164, 0.3);
+    width: 100%;
+  }
+  .mic-btn:active { transform: scale(0.98); }
+  .mic-btn.listening {
+    background: linear-gradient(135deg, var(--accent-3), #c1292e);
+    color: white;
+  }
+
+  /* LATENCY */
+  .latency {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 12px;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid var(--dim);
+    border-radius: 12px;
+  }
+  .latency-label {
+    font-size: 10px;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+  .latency-val {
+    font-family: 'Georgia', serif;
+    font-size: 16px;
+    color: var(--accent-2);
+    min-width: 60px;
+    text-align: center;
+  }
+  .latency button {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--dim);
+    color: var(--text);
+    padding: 6px 10px;
+    border-radius: 8px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    min-width: 38px;
+  }
+  .latency button:active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+  }
+
+  /* TAPS */
+  .taps {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+  .tap-btn {
+    background: rgba(255, 255, 255, 0.04);
+    border: 1.5px solid var(--accent-2);
+    color: var(--accent-2);
+    padding: 14px 10px;
+    border-radius: 14px;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.1s;
+  }
+  .tap-btn:active {
+    background: var(--accent-2);
+    color: var(--bg);
+    transform: scale(0.97);
+  }
+  .tap-btn .sub {
+    display: block;
+    font-size: 9px;
+    opacity: 0.6;
+    margin-top: 2px;
+    letter-spacing: 0.1em;
+  }
+
+  .toast {
+    position: fixed;
+    top: 20px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--bg-2);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    padding: 10px 16px;
+    border-radius: 10px;
+    font-size: 12px;
+    opacity: 0;
+    transition: opacity 0.2s;
+    z-index: 100;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; }
+
+  .info-note {
+    font-size: 10px;
+    color: var(--muted);
+    text-align: center;
+    line-height: 1.5;
+    letter-spacing: 0.05em;
+    padding: 0 8px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="logo">¡Casino<span>!</span> Live</div>
+    <div class="status" id="status">MIC ÉTEINT</div>
+  </header>
+
+  <div class="meter-card">
+    <div class="meter-label">
+      <span>Niveau micro</span>
+      <span id="meterDb">—</span>
+    </div>
+    <div class="meter"><div class="meter-fill" id="meterFill"></div></div>
+  </div>
+
+  <div class="bpm-card">
+    <div>
+      <div class="bpm-main">
+        <div class="bpm-value" id="bpm">—</div>
+        <div class="bpm-label">BPM</div>
+      </div>
+      <div class="bpm-confidence" id="confidence">en attente…</div>
+    </div>
+    <div class="bpm-adjust">
+      <button data-adj="-5">−5</button>
+      <button data-adj="+5">+5</button>
+      <button data-adj="-1">−1</button>
+      <button data-adj="+1">+1</button>
+    </div>
+  </div>
+
+  <div class="counter">
+    <div class="prep" id="prep">&nbsp;</div>
+    <div class="beats" id="beats"></div>
+  </div>
+
+  <button class="mic-btn" id="micBtn">🎤 Activer le micro</button>
+
+  <div class="latency">
+    <span class="latency-label">Latence</span>
+    <button data-lat="-20">−20</button>
+    <button data-lat="-10">−10</button>
+    <span class="latency-val" id="latVal">+50 ms</span>
+    <button data-lat="+10">+10</button>
+    <button data-lat="+20">+20</button>
+  </div>
+
+  <div class="taps">
+    <button class="tap-btn" id="tapTempo">
+      TAP TEMPO
+      <span class="sub">corriger le BPM</span>
+    </button>
+    <button class="tap-btn" id="tap1">
+      TAP 1
+      <span class="sub">recaler le temps 1</span>
+    </button>
+  </div>
+
+  <div class="info-note">
+    Joue la musique à volume audible près du téléphone ·<br>
+    l'analyse se verrouille automatiquement après 8–10 s
+  </div>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ===== STATE =====
+  let audioCtx = null;
+  let micStream = null;
+  let micSource = null;
+  let analyser = null;
+  let scriptNode = null;
+  let isListening = false;
+
+  let bpm = 0;
+  let bpmConfidence = 0;
+  let beatOffset = 0;       // audioCtx.currentTime of a detected "1"
+  let latencyComp = 0.05;
+  let lastBeatIdx = -1;
+  let animFrame = null;
+
+  // Onset envelope ring buffer (stored as { time, value } pairs)
+  // Sample rate of the envelope: ~100 Hz (one sample every ~10 ms)
+  const ENV_RATE = 100;
+  const ENV_WINDOW_SEC = 10;
+  const ENV_SIZE = ENV_RATE * ENV_WINDOW_SEC;
+  const envBuf = new Float32Array(ENV_SIZE);
+  const envTime = new Float64Array(ENV_SIZE); // ctx.currentTime at each sample
+  let envWrite = 0;
+  let envFilled = false;
+
+  // Band-pass one-pole filter states (for mid/high onset detection)
+  let hpPrev = 0, hpOut = 0;
+  let lpOut = 0;
+  let envFramePos = 0; // sample counter between env emissions
+  let envAccum = 0;
+  let prevEnergy = 1e-6;
+
+  // Tap tempo
+  let tapTimes = [];
+  let tapTimeout = null;
+
+  // ===== DOM =====
+  const $ = id => document.getElementById(id);
+  const bpmDisplay = $('bpm');
+  const confidenceEl = $('confidence');
+  const beatsContainer = $('beats');
+  const prepEl = $('prep');
+  const micBtn = $('micBtn');
+  const statusEl = $('status');
+  const toastEl = $('toast');
+  const meterFill = $('meterFill');
+  const meterDb = $('meterDb');
+  const latValEl = $('latVal');
+
+  // ===== BUILD BEATS =====
+  const COUNT_LABELS = ['1','2','3','4','5','6','7','8'];
+  const OFF_BEATS = [3, 7];
+  const beatEls = [];
+  COUNT_LABELS.forEach((label, i) => {
+    const el = document.createElement('div');
+    el.className = 'beat' + (OFF_BEATS.includes(i) ? ' off' : '');
+    el.textContent = label;
+    beatsContainer.appendChild(el);
+    beatEls.push(el);
+  });
+
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => toastEl.classList.remove('show'), 1600);
+  }
+
+  // ===== CLICK =====
+  function playClick() {
+    if (!audioCtx) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.frequency.setValueAtTime(1400, now);
+    osc.frequency.exponentialRampToValueAtTime(700, now + 0.06);
+    gain.gain.setValueAtTime(0.35, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+    osc.connect(gain).connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.1);
+  }
+
+  // ===== MIC =====
+  micBtn.addEventListener('click', async () => {
+    if (isListening) {
+      stopMic();
+    } else {
+      await startMic();
+    }
+  });
+
+  async function startMic() {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: false,
+          noiseSuppression: false,
+          autoGainControl: false
+        },
+        video: false
+      });
+
+      micSource = audioCtx.createMediaStreamSource(micStream);
+
+      // Use ScriptProcessor for simplicity (works everywhere, even older iOS)
+      const bufSize = 1024;
+      scriptNode = audioCtx.createScriptProcessor(bufSize, 1, 1);
+      scriptNode.onaudioprocess = onAudioProcess;
+
+      // Analyser for visual meter
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 1024;
+
+      micSource.connect(analyser);
+      micSource.connect(scriptNode);
+      // ScriptProcessor needs to be connected to destination to fire, but we
+      // don't actually want to play the mic back — route to a muted gain.
+      const muteGain = audioCtx.createGain();
+      muteGain.gain.value = 0;
+      scriptNode.connect(muteGain).connect(audioCtx.destination);
+
+      isListening = true;
+      micBtn.textContent = '■ Arrêter';
+      micBtn.classList.add('listening');
+      statusEl.textContent = 'ÉCOUTE';
+      statusEl.classList.add('live');
+      lastBeatIdx = -1;
+      tick();
+    } catch (err) {
+      console.error(err);
+      toast('Micro refusé : ' + err.message);
+    }
+  }
+
+  function stopMic() {
+    isListening = false;
+    if (scriptNode) {
+      scriptNode.disconnect();
+      scriptNode.onaudioprocess = null;
+      scriptNode = null;
+    }
+    if (micSource) { micSource.disconnect(); micSource = null; }
+    if (analyser) { analyser.disconnect(); analyser = null; }
+    if (micStream) {
+      micStream.getTracks().forEach(t => t.stop());
+      micStream = null;
+    }
+    // Reset envelope buffer
+    envWrite = 0;
+    envFilled = false;
+    envBuf.fill(0);
+    hpPrev = hpOut = lpOut = 0;
+    envFramePos = envAccum = 0;
+    prevEnergy = 1e-6;
+
+    micBtn.textContent = '🎤 Activer le micro';
+    micBtn.classList.remove('listening');
+    statusEl.textContent = 'MIC ÉTEINT';
+    statusEl.classList.remove('live');
+    if (animFrame) cancelAnimationFrame(animFrame);
+    clearBeats();
+    prepEl.textContent = '';
+    prepEl.classList.remove('active');
+    meterFill.style.width = '0%';
+    meterDb.textContent = '—';
+  }
+
+  // ===== AUDIO PROCESSING =====
+  // We capture raw samples, filter for mid-high frequencies (clave/timbales),
+  // compute energy per ~10ms frame, then spectral-flux-ish onset strength.
+  function onAudioProcess(e) {
+    const input = e.inputBuffer.getChannelData(0);
+    const sr = audioCtx.sampleRate;
+    const hopSamples = Math.round(sr / ENV_RATE); // samples per env frame
+
+    // Filter coefficients (computed once per buffer is fine)
+    const aHP = Math.exp(-2 * Math.PI * 200 / sr);   // high-pass cutoff 200Hz
+    const aLP = Math.exp(-2 * Math.PI * 3000 / sr);  // low-pass cutoff 3000Hz
+    // => band-pass 200-3000 Hz (clave, timbales, vocal consonants)
+
+    for (let i = 0; i < input.length; i++) {
+      const x = input[i];
+      // High-pass
+      hpOut = aHP * (hpOut + x - hpPrev);
+      hpPrev = x;
+      // Low-pass on the HP output → band-passed
+      lpOut = aLP * lpOut + (1 - aLP) * hpOut;
+
+      envAccum += lpOut * lpOut;
+      envFramePos++;
+
+      if (envFramePos >= hopSamples) {
+        const energy = Math.sqrt(envAccum / envFramePos);
+        // Spectral flux in log domain (positive derivative)
+        const flux = Math.max(0, Math.log(energy + 1e-6) - Math.log(prevEnergy + 1e-6));
+        prevEnergy = energy;
+
+        // Write to ring buffer
+        envBuf[envWrite] = flux;
+        envTime[envWrite] = audioCtx.currentTime - (envFramePos / sr);
+        envWrite = (envWrite + 1) % ENV_SIZE;
+        if (envWrite === 0) envFilled = true;
+
+        envAccum = 0;
+        envFramePos = 0;
+      }
+    }
+  }
+
+  // ===== LEVEL METER =====
+  function updateMeter() {
+    if (!analyser) return;
+    const buf = new Float32Array(analyser.fftSize);
+    analyser.getFloatTimeDomainData(buf);
+    let sum = 0;
+    for (let i = 0; i < buf.length; i++) sum += buf[i] * buf[i];
+    const rms = Math.sqrt(sum / buf.length);
+    const db = 20 * Math.log10(rms + 1e-9);
+    // Map -60 dB..0 dB to 0..100%
+    const pct = Math.max(0, Math.min(100, (db + 60) / 60 * 100));
+    meterFill.style.width = pct + '%';
+    meterDb.textContent = db > -60 ? db.toFixed(0) + ' dB' : '—';
+  }
+
+  // ===== BPM DETECTION (RUNS ONCE A SECOND) =====
+  let lastAnalyze = 0;
+  function maybeAnalyze() {
+    const now = performance.now();
+    if (now - lastAnalyze < 1000) return;
+    lastAnalyze = now;
+
+    // Need at least 6 seconds of data
+    if (!envFilled && envWrite < ENV_RATE * 6) {
+      confidenceEl.textContent = 'collecte… ' + Math.round(envWrite / ENV_RATE) + 's / 6s';
+      return;
+    }
+
+    // Read envelope into a contiguous array (oldest → newest)
+    const len = envFilled ? ENV_SIZE : envWrite;
+    const env = new Float32Array(len);
+    const envT = new Float64Array(len);
+    if (envFilled) {
+      for (let i = 0; i < ENV_SIZE; i++) {
+        const idx = (envWrite + i) % ENV_SIZE;
+        env[i] = envBuf[idx];
+        envT[i] = envTime[idx];
+      }
+    } else {
+      for (let i = 0; i < len; i++) {
+        env[i] = envBuf[i];
+        envT[i] = envTime[i];
+      }
+    }
+
+    // Autocorrelate over BPM range 70..200
+    const envSr = ENV_RATE;
+    const minBPM = 70, maxBPM = 200;
+    const minLag = Math.floor(envSr * 60 / maxBPM);
+    const maxLag = Math.ceil(envSr * 60 / minBPM);
+
+    let bestLag = minLag, bestScore = -Infinity, secondBest = -Infinity;
+    for (let lag = minLag; lag <= maxLag; lag++) {
+      let s = 0;
+      const n = len - lag;
+      for (let i = 0; i < n; i++) s += env[i] * env[i + lag];
+      s /= n;
+      const bpmAtLag = envSr * 60 / lag;
+      let weight = 1;
+      if (bpmAtLag >= 85 && bpmAtLag <= 110) weight = 1.15;
+      const score = s * weight;
+      if (score > bestScore) {
+        secondBest = bestScore;
+        bestScore = score;
+        bestLag = lag;
+      } else if (score > secondBest) {
+        secondBest = score;
+      }
+    }
+
+    let detectedBPM = envSr * 60 / bestLag;
+    while (detectedBPM > 130) detectedBPM /= 2;
+    while (detectedBPM < 70) detectedBPM *= 2;
+
+    // Confidence = ratio of best vs second-best peak
+    const conf = bestScore > 0 ? Math.max(0, 1 - secondBest / bestScore) : 0;
+    bpmConfidence = conf;
+
+    // Smooth BPM updates when confidence is reasonable
+    if (conf > 0.05) {
+      if (bpm === 0) {
+        bpm = detectedBPM;
+      } else {
+        // Only snap to new BPM if it's clearly different; otherwise smooth
+        const diff = Math.abs(detectedBPM - bpm);
+        if (diff < 5) {
+          bpm = bpm * 0.7 + detectedBPM * 0.3;
+        } else if (conf > 0.15) {
+          bpm = detectedBPM;
+          // Reset phase since BPM jumped
+          findPhase(env, envT, bpm);
+        }
+      }
+      updateBPM();
+      confidenceEl.textContent = 'confiance ' + Math.round(conf * 100) + '%';
+      if (conf > 0.15) {
+        bpmDisplay.classList.add('locked');
+      } else {
+        bpmDisplay.classList.remove('locked');
+      }
+
+      // (Re)find beat phase
+      if (bpm > 0) findPhase(env, envT, bpm);
+    } else {
+      confidenceEl.textContent = 'signal trop faible';
+      bpmDisplay.classList.remove('locked');
+    }
+  }
+
+  // Find the best phase (beat offset) by comb-filtering the last few seconds
+  function findPhase(env, envT, bpmVal) {
+    const beatDur = 60 / bpmVal;
+    const envSr = ENV_RATE;
+    const period = beatDur * envSr; // samples per beat
+    // Try many candidate offsets within one beat period
+    const nCandidates = 64;
+    let bestPhase = 0;
+    let bestSum = -Infinity;
+    const len = env.length;
+
+    for (let c = 0; c < nCandidates; c++) {
+      const phase = (c / nCandidates) * period;
+      let sum = 0;
+      let count = 0;
+      let k = phase;
+      while (k < len) {
+        const idx = Math.round(k);
+        if (idx >= 0 && idx < len) { sum += env[idx]; count++; }
+        k += period;
+      }
+      if (count > 0 && sum / count > bestSum) {
+        bestSum = sum / count;
+        bestPhase = phase;
+      }
+    }
+
+    // Convert phase (in env samples) to an absolute ctx time
+    const firstSampleTime = envT[0];
+    const phaseSec = bestPhase / envSr;
+    const firstBeatCtxTime = firstSampleTime + phaseSec;
+
+    // We want beatOffset such that any measured time t matches the "1"
+    // modulo 8*beatDur. Store firstBeatCtxTime; the tick() will fold it.
+    // But we only want to set this once per stable analysis to avoid jitter.
+    // So only set if no beatOffset yet, or if it drifted.
+    const currentPhaseAtBeatOffset = (audioCtx.currentTime - beatOffset) % (8 * beatDur);
+    const newPhaseAtBeatOffset = (audioCtx.currentTime - firstBeatCtxTime) % (8 * beatDur);
+
+    // If we don't have one yet, take it
+    if (beatOffset === 0) {
+      beatOffset = firstBeatCtxTime;
+      return;
+    }
+    // Otherwise, only update if drift is significant (>25% of a beat)
+    const drift = Math.abs(((currentPhaseAtBeatOffset - newPhaseAtBeatOffset + beatDur * 4) % beatDur) - beatDur / 2);
+    if (drift > beatDur * 0.25) {
+      beatOffset = firstBeatCtxTime;
+    }
+  }
+
+  function updateBPM() {
+    bpmDisplay.textContent = bpm > 0 ? Math.round(bpm) : '—';
+  }
+
+  // Manual BPM adjust
+  document.querySelectorAll('.bpm-adjust button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      if (bpm === 0) return;
+      const delta = parseInt(btn.dataset.adj, 10);
+      bpm = Math.max(40, Math.min(240, bpm + delta));
+      updateBPM();
+    });
+  });
+
+  // Latency adjust
+  function updateLatencyDisplay() {
+    const ms = Math.round(latencyComp * 1000);
+    latValEl.textContent = (ms >= 0 ? '+' : '') + ms + ' ms';
+  }
+  document.querySelectorAll('.latency button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const delta = parseInt(btn.dataset.lat, 10) / 1000;
+      latencyComp = Math.max(-0.3, Math.min(0.3, latencyComp + delta));
+      updateLatencyDisplay();
+    });
+  });
+  updateLatencyDisplay();
+
+  // ===== TICK =====
+  function clearBeats() {
+    beatEls.forEach(el => el.classList.remove('active', 'one'));
+  }
+
+  function tick() {
+    if (!isListening) return;
+
+    updateMeter();
+    maybeAnalyze();
+
+    if (bpm > 0 && audioCtx) {
+      const t = audioCtx.currentTime + latencyComp;
+      const beatDur = 60 / bpm;
+      const elapsed = t - beatOffset;
+      const beatsSinceOne = elapsed / beatDur;
+      const pos8 = ((beatsSinceOne % 8) + 8) % 8;
+      const halfStep = Math.floor(pos8 * 2);
+      const currentIdx = Math.floor(pos8);
+      const fracInBeat = pos8 - currentIdx;
+      const isOnBeat = (halfStep % 2 === 0);
+
+      if (halfStep !== lastBeatIdx) {
+        clearBeats();
+        const el = beatEls[currentIdx];
+        el.classList.add('active');
+        if (currentIdx === 0 && isOnBeat) {
+          el.classList.add('one');
+          playClick();
+        }
+        lastBeatIdx = halfStep;
+      }
+
+      const inPrepZone = (currentIdx === 6 && fracInBeat > 0.5) || currentIdx === 7;
+      if (inPrepZone) {
+        if (currentIdx === 7 && fracInBeat > 0.5) {
+          prepEl.textContent = 'et… → 1';
+          prepEl.classList.add('active');
+        } else {
+          prepEl.textContent = 'et…';
+          prepEl.classList.remove('active');
+        }
+      } else {
+        if (currentIdx === 0 && fracInBeat < 0.3) {
+          prepEl.textContent = '¡ahora!';
+          prepEl.classList.add('active');
+        } else {
+          prepEl.textContent = '';
+          prepEl.classList.remove('active');
+        }
+      }
+    }
+
+    animFrame = requestAnimationFrame(tick);
+  }
+
+  // ===== TAP TEMPO =====
+  $('tapTempo').addEventListener('click', () => {
+    const now = performance.now();
+    if (tapTimes.length > 0 && now - tapTimes[tapTimes.length - 1] > 2000) {
+      tapTimes = [];
+    }
+    tapTimes.push(now);
+    if (tapTimes.length > 8) tapTimes.shift();
+
+    if (tapTimes.length >= 2) {
+      const intervals = [];
+      for (let i = 1; i < tapTimes.length; i++) {
+        intervals.push(tapTimes[i] - tapTimes[i - 1]);
+      }
+      const avg = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+      const newBpm = 60000 / avg;
+      if (newBpm >= 40 && newBpm <= 240) {
+        bpm = newBpm;
+        updateBPM();
+        bpmDisplay.classList.add('locked');
+        confidenceEl.textContent = 'tap manuel (' + tapTimes.length + ')';
+        toast('BPM : ' + Math.round(bpm));
+      }
+    } else {
+      toast('Tape encore…');
+    }
+
+    clearTimeout(tapTimeout);
+    tapTimeout = setTimeout(() => { tapTimes = []; }, 2500);
+  });
+
+  // ===== TAP 1 =====
+  $('tap1').addEventListener('click', () => {
+    if (bpm === 0 || !audioCtx) {
+      toast('Active le micro d\'abord');
+      return;
+    }
+    beatOffset = audioCtx.currentTime;
+    lastBeatIdx = -1;
+    clearBeats();
+    beatEls[0].classList.add('active', 'one');
+    playClick();
+    toast('Temps 1 recalé');
+  });
+
+  document.addEventListener('gesturestart', e => e.preventDefault());
+
+  updateBPM();
+
+})();
+</script>
+</body>
+</html>
